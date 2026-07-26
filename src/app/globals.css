@@ -49,38 +49,39 @@
 }
 
 :root {
+  /* Paleta Evolui Finance — docs/08-identidade-e-marketing.md */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: #253238;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: #253238;
+  --primary: #0b3f4b;
+  --primary-foreground: #ffffff;
+  --secondary: #e9f1f1;
+  --secondary-foreground: #0b3f4b;
+  --muted: #f2f3f1;
+  --muted-foreground: #5b6669;
+  --accent: #e4fbf6;
+  --accent-foreground: #0e9488;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --border: #e4dfd2;
+  --input: #e4dfd2;
+  --ring: #0b3f4b;
+  --chart-1: #0b3f4b;
+  --chart-2: #63e6d6;
+  --chart-3: #0e9488;
+  --chart-4: #c97a17;
+  --chart-5: #b3261e;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --sidebar: #0b3f4b;
+  --sidebar-foreground: #eaf2f0;
+  --sidebar-primary: #0e9488;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(1 0 0 / 8%);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: #63e6d6;
+  --background: #f2f3f1;
+  --foreground: #253238;
 }
 
 .dark {

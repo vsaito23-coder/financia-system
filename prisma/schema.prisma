@@ -1,0 +1,780 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+//
+// Escopo: Fase 1 (fundação técnica) — ver docs/06-roadmap-fases.md.
+// Modelos traduzidos de docs/02-modelo-de-dados.md §1-2 (fonte da verdade).
+// Módulos financeiros (plano de contas, lançamentos, etc.) entram nas Fases 2+.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Identidade, tenants e acesso (docs/02-modelo-de-dados.md §2)
+// ---------------------------------------------------------------------------
+
+model Tenant {
+  id            String       @id @default(cuid())
+  name          String
+  isEvoluiAdmin Boolean      @default(false)
+  status        TenantStatus @default(ACTIVE)
+  companies     Company[]
+  userTenants   UserTenant[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Company {
+  id                String             @id @default(cuid())
+  tenantId          String
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  legalName         String
+  tradeName         String?
+  document          String
+  taxRegime         String?
+  timezone          String             @default("America/Sao_Paulo")
+  currency          String             @default("BRL")
+  fiscalStartMonth  Int                @default(1)
+  closingDay        Int                @default(5)
+  logoUrl           String?
+  status            CompanyStatus      @default(ACTIVE)
+  branches          Branch[]
+  financialAccounts FinancialAccount[]
+  payables          Payable[]
+  receivables       Receivable[]
+  contracts         Contract[]
+  periodClosings    PeriodClosing[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([tenantId])
+}
+
+model Branch {
+  id        String       @id @default(cuid())
+  tenantId  String
+  companyId String
+  company   Company      @relation(fields: [companyId], references: [id])
+  name      String
+  address   Json?
+  status    BranchStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([tenantId, companyId])
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  phone        String?
+  passwordHash String
+  role         RoleName
+  status       UserStatus   @default(ACTIVE)
+  lastLoginAt  DateTime?
+  userTenants  UserTenant[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model UserTenant {
+  id                  String                         @id @default(cuid())
+  userId              String
+  user                User                           @relation(fields: [userId], references: [id])
+  tenantId            String
+  tenant              Tenant                         @relation(fields: [tenantId], references: [id])
+  role                RoleName
+  allowedBranchIds    String[]                       @default([])
+  canViewAllTenants   Boolean                        @default(false)
+  status              UserTenantStatus               @default(ACTIVE)
+  permissionOverrides UserTenantPermissionOverride[]
+  createdAt           DateTime                       @default(now())
+  updatedAt           DateTime                       @updatedAt
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
+}
+
+model Permission {
+  id              String                         @id @default(cuid())
+  module          String
+  action          PermissionAction
+  rolePermissions RolePermission[]
+  overrides       UserTenantPermissionOverride[]
+
+  @@unique([module, action])
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  role         RoleName
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([role, permissionId])
+}
+
+model UserTenantPermissionOverride {
+  id           String     @id @default(cuid())
+  userTenantId String
+  userTenant   UserTenant @relation(fields: [userTenantId], references: [id])
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  granted      Boolean
+
+  @@unique([userTenantId, permissionId])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  action        String
+  entity        String
+  entityId      String
+  beforeValue   Json?
+  afterValue    Json?
+  justification String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, entity, entityId])
+  @@index([tenantId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Enums (docs/02-modelo-de-dados.md §13 — só os necessários à Fase 1)
+// ---------------------------------------------------------------------------
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum UserTenantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum RoleName {
+  SUPERADMIN
+  EVOLUI_ADMIN
+  EVOLUI_ANALYST
+  OFFICE_MANAGER
+  PARTNER_DIRECTOR
+  VIEWER
+}
+
+enum PermissionAction {
+  VIEW
+  CREATE
+  EDIT
+  DELETE
+  APPROVE
+  EXPORT
+  IMPORT
+  SETTLE
+  REOPEN
+  VIEW_SENSITIVE
+}
+
+// =============================================================================
+// v1 operacional: cadastros, plano de contas, pagar/receber, repasses, custas,
+// diagnóstico financeiro — ver docs/06-roadmap-fases.md (antecipação das Fases
+// 2/3/7/8) e o plano de implementação desta leva.
+// =============================================================================
+
+// ---------------------------------------------------------------------------
+// Estrutura financeira base
+// ---------------------------------------------------------------------------
+
+model ChartOfAccount {
+  id          String           @id @default(cuid())
+  tenantId    String
+  parentId    String?
+  parent      ChartOfAccount?  @relation("ChartOfAccountHierarchy", fields: [parentId], references: [id])
+  children    ChartOfAccount[] @relation("ChartOfAccountHierarchy")
+  code        String
+  name        String
+  kind        AccountKind
+  nature      AccountNature
+  level       AccountLevel
+  isDefault   Boolean          @default(false)
+  status      AccountStatus    @default(ACTIVE)
+  deletedAt   DateTime?
+  deletedById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  payables    Payable[]
+  receivables Receivable[]
+  contracts   Contract[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, kind])
+}
+
+model Customer {
+  id                 String         @id @default(cuid())
+  tenantId           String
+  personType         PersonType
+  name               String
+  document           String
+  email              String?
+  phone              String?
+  status             CustomerStatus @default(ACTIVE)
+  deletedAt          DateTime?
+  deletedById        String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  receivables        Receivable[]
+  payablesReimbursed Payable[]
+  contracts          Contract[]
+
+  @@index([tenantId, status])
+}
+
+model Supplier {
+  id           String         @id @default(cuid())
+  tenantId     String
+  name         String
+  document     String
+  email        String?
+  phone        String?
+  pixKey       String?
+  status       SupplierStatus @default(ACTIVE)
+  deletedAt    DateTime?
+  deletedById  String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  payables     Payable[]
+  repasseRules RepasseRule[]
+
+  @@index([tenantId, status])
+}
+
+model FinancialAccount {
+  id             String                 @id @default(cuid())
+  tenantId       String
+  companyId      String
+  company        Company                @relation(fields: [companyId], references: [id])
+  name           String
+  kind           FinancialAccountKind
+  bankName       String?
+  agency         String?
+  accountNumber  String?
+  openingBalance Decimal                @db.Decimal(18, 2)
+  openingDate    DateTime
+  status         FinancialAccountStatus @default(ACTIVE)
+  deletedAt      DateTime?
+  deletedById    String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  payments       Payment[]
+  receipts       Receipt[]
+
+  @@index([tenantId, companyId])
+}
+
+// ---------------------------------------------------------------------------
+// Contas a pagar
+// ---------------------------------------------------------------------------
+
+model Payable {
+  id                       String               @id @default(cuid())
+  tenantId                 String
+  companyId                String
+  company                  Company              @relation(fields: [companyId], references: [id])
+  supplierId               String
+  supplier                 Supplier             @relation(fields: [supplierId], references: [id])
+  description              String
+  competenceDate           DateTime
+  chartOfAccountId         String
+  chartOfAccount           ChartOfAccount       @relation(fields: [chartOfAccountId], references: [id])
+  launchType               LaunchType           @default(UNICO)
+  recurrenceFrequency      RecurrenceFrequency?
+  plannedPaymentMethod     PaymentMethod?
+  status                   PayableStatus        @default(PENDING)
+  isReimbursable           Boolean              @default(false)
+  reimbursedByCustomerId   String?
+  reimbursedByCustomer     Customer?            @relation(fields: [reimbursedByCustomerId], references: [id])
+  reimbursedByReceivableId String?              @unique
+  reimbursedByReceivable   Receivable?          @relation(fields: [reimbursedByReceivableId], references: [id])
+  createdById              String
+  deletedAt                DateTime?
+  deletedById              String?
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+  installments             PayableInstallment[]
+  repasseProvisions        RepasseProvision[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, companyId, competenceDate])
+}
+
+model PayableInstallment {
+  id          String                   @id @default(cuid())
+  tenantId    String
+  payableId   String
+  payable     Payable                  @relation(fields: [payableId], references: [id])
+  number      Int
+  dueDate     DateTime
+  grossAmount Decimal                  @db.Decimal(18, 2)
+  discount    Decimal                  @default(0) @db.Decimal(18, 2)
+  interest    Decimal                  @default(0) @db.Decimal(18, 2)
+  fine        Decimal                  @default(0) @db.Decimal(18, 2)
+  netAmount   Decimal                  @db.Decimal(18, 2)
+  paidAmount  Decimal                  @default(0) @db.Decimal(18, 2)
+  status      PayableInstallmentStatus @default(PENDING)
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  payments    Payment[]
+
+  @@index([tenantId, dueDate, status])
+}
+
+model Payment {
+  id                   String             @id @default(cuid())
+  tenantId             String
+  payableInstallmentId String
+  payableInstallment   PayableInstallment @relation(fields: [payableInstallmentId], references: [id])
+  amount               Decimal            @db.Decimal(18, 2)
+  paidAt               DateTime
+  financialAccountId   String
+  financialAccount     FinancialAccount   @relation(fields: [financialAccountId], references: [id])
+  paymentMethod        PaymentMethod
+  createdById          String
+  createdAt            DateTime           @default(now())
+
+  @@index([tenantId, payableInstallmentId])
+}
+
+// ---------------------------------------------------------------------------
+// Contas a receber
+// ---------------------------------------------------------------------------
+
+model Receivable {
+  id                   String                  @id @default(cuid())
+  tenantId             String
+  companyId            String
+  company              Company                 @relation(fields: [companyId], references: [id])
+  customerId           String
+  customer             Customer                @relation(fields: [customerId], references: [id])
+  description          String
+  competenceDate       DateTime
+  chartOfAccountId     String
+  chartOfAccount       ChartOfAccount          @relation(fields: [chartOfAccountId], references: [id])
+  launchType           LaunchType              @default(UNICO)
+  recurrenceFrequency  RecurrenceFrequency?
+  plannedPaymentMethod PaymentMethod?
+  status               ReceivableStatus        @default(PLANNED)
+  reimbursesPayable    Payable?
+  contract             Contract?
+  createdById          String
+  deletedAt            DateTime?
+  deletedById          String?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  installments         ReceivableInstallment[]
+  repasseRules         RepasseRule[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, companyId, competenceDate])
+}
+
+/**
+ * Automação contrato → conta a receber: criar um Contract gera automaticamente o Receivable
+ * vinculado (via receivableId), reaproveitando launchType/recurrenceFrequency já usados em
+ * Receivable — sem duplicar lógica de parcelamento/recorrência. Versão enxuta do modelo completo
+ * em docs/02-modelo-de-dados.md §5 (sem aditivos/histórico, sem honorário de êxito/processo —
+ * corte de escopo registrado no plano desta leva).
+ */
+model Contract {
+  id                  String               @id @default(cuid())
+  tenantId            String
+  companyId           String
+  company             Company              @relation(fields: [companyId], references: [id])
+  customerId          String
+  customer            Customer             @relation(fields: [customerId], references: [id])
+  contractNumber      String
+  description         String
+  chartOfAccountId    String
+  chartOfAccount      ChartOfAccount       @relation(fields: [chartOfAccountId], references: [id])
+  launchType          LaunchType
+  recurrenceFrequency RecurrenceFrequency?
+  totalAmount         Decimal              @db.Decimal(18, 2)
+  installmentsCount   Int
+  signedAt            DateTime
+  firstDueDate        DateTime
+  status              ContractStatus       @default(ACTIVE)
+  receivableId        String?              @unique
+  receivable          Receivable?          @relation(fields: [receivableId], references: [id])
+  createdById         String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([tenantId, customerId])
+}
+
+model ReceivableInstallment {
+  id             String                      @id @default(cuid())
+  tenantId       String
+  receivableId   String
+  receivable     Receivable                  @relation(fields: [receivableId], references: [id])
+  number         Int
+  dueDate        DateTime
+  grossAmount    Decimal                     @db.Decimal(18, 2)
+  discount       Decimal                     @default(0) @db.Decimal(18, 2)
+  interest       Decimal                     @default(0) @db.Decimal(18, 2)
+  fine           Decimal                     @default(0) @db.Decimal(18, 2)
+  netAmount      Decimal                     @db.Decimal(18, 2)
+  receivedAmount Decimal                     @default(0) @db.Decimal(18, 2)
+  status         ReceivableInstallmentStatus @default(PENDING)
+  createdAt      DateTime                    @default(now())
+  updatedAt      DateTime                    @updatedAt
+  receipts       Receipt[]
+
+  @@index([tenantId, dueDate, status])
+}
+
+model Receipt {
+  id                      String                @id @default(cuid())
+  tenantId                String
+  receivableInstallmentId String
+  receivableInstallment   ReceivableInstallment @relation(fields: [receivableInstallmentId], references: [id])
+  amount                  Decimal               @db.Decimal(18, 2)
+  receivedAt              DateTime
+  financialAccountId      String
+  financialAccount        FinancialAccount      @relation(fields: [financialAccountId], references: [id])
+  paymentMethod           PaymentMethod
+  createdById             String
+  createdAt               DateTime              @default(now())
+  repasseProvisions       RepasseProvision[]
+
+  @@index([tenantId, receivableInstallmentId])
+}
+
+// ---------------------------------------------------------------------------
+// Repasses a advogados parceiros/correspondentes
+// ---------------------------------------------------------------------------
+
+model RepasseRule {
+  id                   String             @id @default(cuid())
+  tenantId             String
+  receivableId         String
+  receivable           Receivable         @relation(fields: [receivableId], references: [id])
+  supplierId           String
+  supplier             Supplier           @relation(fields: [supplierId], references: [id])
+  basis                RepasseBasis
+  percent              Decimal?           @db.Decimal(5, 2)
+  fixedAmount          Decimal?           @db.Decimal(18, 2)
+  triggerOnReceiptOnly Boolean            @default(true)
+  status               RepasseRuleStatus  @default(ACTIVE)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  provisions           RepasseProvision[]
+
+  @@index([tenantId, receivableId])
+}
+
+model RepasseProvision {
+  id               String                 @id @default(cuid())
+  tenantId         String
+  repasseRuleId    String
+  repasseRule      RepasseRule            @relation(fields: [repasseRuleId], references: [id])
+  receiptId        String
+  receipt          Receipt                @relation(fields: [receiptId], references: [id])
+  baseAmount       Decimal                @db.Decimal(18, 2)
+  calculatedAmount Decimal                @db.Decimal(18, 2)
+  payableId        String?
+  payable          Payable?               @relation(fields: [payableId], references: [id])
+  status           RepasseProvisionStatus @default(PROVISIONED)
+  createdAt        DateTime               @default(now())
+
+  @@index([tenantId, repasseRuleId])
+}
+
+// ---------------------------------------------------------------------------
+// Fechamento mensal (DRE / regime de competência)
+// ---------------------------------------------------------------------------
+
+model PeriodClosing {
+  id         String   @id @default(cuid())
+  tenantId   String
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id])
+  yearMonth  String
+  closedById String
+  closedAt   DateTime @default(now())
+
+  @@unique([tenantId, companyId, yearMonth])
+  @@index([tenantId, companyId])
+}
+
+// ---------------------------------------------------------------------------
+// Diagnóstico financeiro (Raio-X) — porte fiel do protótipo do usuário
+// ---------------------------------------------------------------------------
+
+model DiagnosticTemplateBlock {
+  id        String                       @id @default(cuid())
+  n         Int                          @unique
+  title     String
+  questions DiagnosticTemplateQuestion[]
+}
+
+model DiagnosticTemplateQuestion {
+  id      String                  @id @default(cuid())
+  n       Int                     @unique
+  blockId String
+  block   DiagnosticTemplateBlock @relation(fields: [blockId], references: [id])
+  text    String
+  options Json
+}
+
+model Diagnostic {
+  id       String @id @default(cuid())
+  tenantId String
+
+  // Ficha do projeto
+  razaoSocial            String?
+  document               String?
+  responsavel            String?
+  segmento               String?
+  faturamentoMedioMensal Decimal?                 @db.Decimal(18, 2)
+  numeroFuncionarios     Int?
+  tempoEmpresa           String?
+  cidadeEstado           String?
+  email                  String?
+  whatsapp               String?
+  consultor              String?
+  meetingDate            DateTime?
+  reportDueDate          DateTime?
+  projectNumber          String
+  phase                  DiagnosticPhase          @default(ONBOARDING)
+  paymentConfirmed       Boolean                  @default(false)
+  docsReceived           DiagnosticDocsStatus     @default(NAO)
+  analysisStatus         DiagnosticAnalysisStatus @default(NAO_INICIADO)
+  proposalSent           Boolean                  @default(false)
+  initialContext         String?
+
+  // Respostas do diagnóstico (20 perguntas: {"1":"A", "2":"C", ...})
+  answers         Json    @default("{}")
+  behavioralNotes String?
+
+  // Resultado calculado (recomputado a cada save, guardado para histórico)
+  totalScore      Int                        @default(0)
+  overallIndex    Decimal                    @default(0) @db.Decimal(5, 4)
+  maturityLevel   DiagnosticMaturityLevel?
+  behaviorProfile DiagnosticBehaviorProfile?
+
+  createdById String
+  deletedAt   DateTime?
+  deletedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Enums — v1 operacional
+// ---------------------------------------------------------------------------
+
+enum AccountKind {
+  RECEITA
+  CUSTO_DIRETO
+  DESPESA_PESSOAL
+  DESPESA_ADMINISTRATIVA
+  DESPESA_COMERCIAL
+  DESPESA_FINANCEIRA
+  TRIBUTO
+  INVESTIMENTO
+  TRANSFERENCIA
+}
+
+enum AccountNature {
+  DEVEDORA
+  CREDORA
+}
+
+enum AccountLevel {
+  SINTETICA
+  ANALITICA
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PersonType {
+  PF
+  PJ
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum FinancialAccountKind {
+  BANCO
+  CAIXA
+  CARTAO
+  APLICACAO
+}
+
+enum FinancialAccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PaymentMethod {
+  PIX
+  TED
+  BOLETO
+  CARTAO
+  DINHEIRO
+  OUTRO
+}
+
+enum LaunchType {
+  UNICO
+  PARCELADO
+  RECORRENTE
+}
+
+enum RecurrenceFrequency {
+  MENSAL
+  QUINZENAL
+  ANUAL
+}
+
+enum PayableStatus {
+  DRAFT
+  PENDING
+  AWAITING_APPROVAL
+  APPROVED
+  SCHEDULED
+  PAID
+  PARTIALLY_PAID
+  OVERDUE
+  CANCELED
+}
+
+enum PayableInstallmentStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELED
+}
+
+enum ContractStatus {
+  ACTIVE
+  CANCELED
+}
+
+enum ReceivableStatus {
+  PLANNED
+  INVOICED
+  UPCOMING
+  OVERDUE
+  IN_NEGOTIATION
+  PROMISED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  DEFAULTED
+  PROTESTED
+  CANCELED
+  LOST
+}
+
+enum ReceivableInstallmentStatus {
+  PENDING
+  PARTIALLY_RECEIVED
+  RECEIVED
+  OVERDUE
+  CANCELED
+}
+
+enum RepasseBasis {
+  PERCENT_RECEIVED
+  FIXED_AMOUNT
+}
+
+enum RepasseRuleStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum RepasseProvisionStatus {
+  PROVISIONED
+  PAYABLE_GENERATED
+  PAID
+}
+
+enum DiagnosticPhase {
+  ONBOARDING
+  DIAGNOSTICO
+  ANALISE
+  PROPOSTA
+  FECHAMENTO
+}
+
+enum DiagnosticDocsStatus {
+  NAO
+  PARCIAL
+  SIM
+}
+
+enum DiagnosticAnalysisStatus {
+  NAO_INICIADO
+  EM_ANDAMENTO
+  CONCLUIDA
+}
+
+enum DiagnosticMaturityLevel {
+  INICIAL_CRITICO
+  EM_ESTRUTURACAO
+  EM_DESENVOLVIMENTO
+  CONSOLIDADO
+}
+
+enum DiagnosticBehaviorProfile {
+  OPERADOR
+  TATICO
+  ESTRATEGICO
+  DECISOR
+}
