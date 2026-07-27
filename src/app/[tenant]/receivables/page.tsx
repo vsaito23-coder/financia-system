@@ -7,6 +7,7 @@ import { ReceivableRowActions } from "@/modules/receivables/components/receivabl
 import { PeriodMonthNav } from "@/shared/components/period-month-nav";
 import { DebouncedSearch } from "@/shared/components/debounced-search";
 import { PaginationBar } from "@/shared/components/pagination-bar";
+import { ExportButtons } from "@/shared/components/export-buttons";
 import { StatusBadge, receivableInstallmentTone } from "@/shared/components/status-badge";
 import { formatBRL, subtractMoney } from "@/shared/money/money";
 import { formatDateBR } from "@/shared/date/format";
@@ -80,6 +81,11 @@ export default async function ReceivablesPage({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-medium text-muted-foreground">Vencimento</span>
         <PeriodMonthNav month={month} />
+        <ExportButtons
+          baseHref={`/${tenantId}/receivables/export`}
+          params={{ month, q: search }}
+          formats={["pdf", "xlsx"]}
+        />
         <div className="ml-auto">
           <DebouncedSearch
             placeholder="Pesquisar por cliente, descrição ou valor"

@@ -1,6 +1,7 @@
 import { getDREForMonth, type DREGroup } from "@/modules/dre/services/dre.service";
 import { PeriodMonthNav } from "@/shared/components/period-month-nav";
 import { PeriodClosingButton } from "@/modules/period-closing/components/period-closing-button";
+import { ExportButtons } from "@/shared/components/export-buttons";
 import { StatusBadge } from "@/shared/components/status-badge";
 import { formatBRL } from "@/shared/money/money";
 import { formatDateBR } from "@/shared/date/format";
@@ -106,6 +107,7 @@ export default async function DREPage({
 
       <div className="flex flex-wrap items-center gap-3">
         <PeriodMonthNav month={month} />
+        <ExportButtons baseHref={`/${tenantId}/dre/export`} params={{ month }} formats={["pdf"]} />
         <StatusBadge
           label={
             view.isClosed

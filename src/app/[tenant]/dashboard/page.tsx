@@ -6,6 +6,7 @@ import {
   getRepasseProvisionsByStatus,
 } from "@/modules/dashboard/services/dashboard.service";
 import { CashFlowChart, SimpleBarChart } from "@/modules/dashboard/components/dashboard-charts";
+import { ExportPresentationButton } from "@/modules/dashboard/components/export-presentation-button";
 import { formatBRL } from "@/shared/money/money";
 
 export default async function DashboardPage({
@@ -24,12 +25,15 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Visão geral</h1>
-        <p className="text-sm text-muted-foreground">
-          Indicadores calculados diretamente dos lançamentos — fluxo de caixa em regime de caixa,
-          separado de competência (regra 1/2).
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Visão geral</h1>
+          <p className="text-sm text-muted-foreground">
+            Indicadores calculados diretamente dos lançamentos — fluxo de caixa em regime de caixa,
+            separado de competência (regra 1/2).
+          </p>
+        </div>
+        <ExportPresentationButton tenantId={tenantId} />
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">

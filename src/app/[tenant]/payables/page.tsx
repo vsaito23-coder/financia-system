@@ -9,6 +9,7 @@ import { PayableRowActions } from "@/modules/payables/components/payable-row-act
 import { PeriodMonthNav } from "@/shared/components/period-month-nav";
 import { DebouncedSearch } from "@/shared/components/debounced-search";
 import { PaginationBar } from "@/shared/components/pagination-bar";
+import { ExportButtons } from "@/shared/components/export-buttons";
 import { StatusBadge, payableInstallmentTone } from "@/shared/components/status-badge";
 import { formatBRL, subtractMoney } from "@/shared/money/money";
 import { formatDateBR } from "@/shared/date/format";
@@ -89,6 +90,11 @@ export default async function PayablesPage({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-medium text-muted-foreground">Vencimento</span>
         <PeriodMonthNav month={month} />
+        <ExportButtons
+          baseHref={`/${tenantId}/payables/export`}
+          params={{ month, q: search }}
+          formats={["pdf", "xlsx"]}
+        />
         <div className="ml-auto">
           <DebouncedSearch
             placeholder="Pesquisar por fornecedor, descrição ou valor"

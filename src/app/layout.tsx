@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -29,7 +30,9 @@ export default async function RootLayout({
           <span className="font-semibold tracking-tight">Evolui Finance</span>
           {session?.user && (
             <div className="flex items-center gap-3 text-sm">
-              <span>{session.user.name}</span>
+              <Link href="/account" className="hover:underline">
+                {session.user.name}
+              </Link>
               <SignOutButton />
             </div>
           )}

@@ -4,6 +4,7 @@ import { PeriodMonthNav } from "@/shared/components/period-month-nav";
 import { PeriodYearNav } from "@/shared/components/period-year-nav";
 import { GranularityTabs } from "@/modules/cash-flow/components/granularity-tabs";
 import { DateJumpPicker } from "@/modules/cash-flow/components/date-jump-picker";
+import { ExportButtons } from "@/shared/components/export-buttons";
 import { formatBRL } from "@/shared/money/money";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -55,6 +56,11 @@ export default async function CashFlowPage({
         {(granularity === "dia" || granularity === "semana") && <PeriodMonthNav month={month} />}
         {granularity === "mes" && <PeriodYearNav year={year} />}
         <DateJumpPicker granularity={granularity} />
+        <ExportButtons
+          baseHref={`/${tenantId}/cash-flow/export`}
+          params={{ granularity, month, year }}
+          formats={["pdf"]}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
